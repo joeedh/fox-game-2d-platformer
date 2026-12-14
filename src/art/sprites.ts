@@ -9,8 +9,8 @@ const SCARF = hex('#2fa7a0');
 const BLACK = hex('#1a0c14');
 const WHITE = hex('#ffffff');
 
-export type FoxPose = 'idle' | 'run0' | 'run1' | 'run2' | 'run3' | 'jump' | 'fall' | 'hurt';
-export const FOX_POSES: readonly FoxPose[] = ['idle', 'run0', 'run1', 'run2', 'run3', 'jump', 'fall', 'hurt'];
+export type FoxPose = 'idle' | 'run0' | 'run1' | 'run2' | 'run3' | 'jump' | 'fall' | 'hurt' | 'swim0' | 'swim1';
+export const FOX_POSES: readonly FoxPose[] = ['idle', 'run0', 'run1', 'run2', 'run3', 'jump', 'fall', 'hurt', 'swim0', 'swim1'];
 
 /** Leg as [hipX, footX, footY] for the far and near leg. */
 type Leg = readonly [number, number, number];
@@ -22,6 +22,8 @@ const LEGS: Record<FoxPose, readonly [Leg, Leg]> = {
   run3: [[13, 17, 26], [19, 18, 30]],
   jump: [[13, 7, 27], [19, 25, 25]],
   fall: [[13, 9, 30], [19, 23, 29]],
+  swim0: [[13, 5, 24], [19, 11, 29]],
+  swim1: [[13, 6, 29], [19, 12, 25]],
   hurt: [[13, 7, 27], [19, 26, 26]],
 };
 
@@ -29,7 +31,7 @@ const LEGS: Record<FoxPose, readonly [Leg, Leg]> = {
 export function drawFox(pose: FoxPose): Bitmap {
   const b = new Bitmap(32, 32);
   const bob = pose === 'run1' || pose === 'run3' ? -1 : 0;
-  const lift = pose === 'jump' ? -2 : pose === 'fall' || pose === 'run0' || pose === 'run2' ? 1 : 0;
+  const lift = pose === 'jump' || pose === 'swim0' ? -2 : pose === 'fall' || pose === 'run0' || pose === 'run2' ? 1 : 0;
   const shift = (points: readonly Point[]): Point[] => points.map(([x, y]) => [x, y + bob]);
 
   // Tail: a big plume with a cream tip, swinging with the pose.
@@ -73,14 +75,21 @@ export function drawFox(pose: FoxPose): Bitmap {
   return b;
 }
 
-export type BirdKind = 'crow' | 'hawk';
+export type BirdKind = 'crow' | 'hawk' | 'cormorant';
+
+const PLUMAGE: Record<BirdKind, { body: string; wing: string; belly: string; feather: string }> = {
+  crow: { body: '#3d2f63', wing: '#251b42', belly: '#6b5a96', feather: '#8d7cc4' },
+  hawk: { body: '#8e2436', wing: '#5c1426', belly: '#d9a066', feather: '#e0603c' },
+  cormorant: { body: '#1f4a3c', wing: '#0f2b24', belly: '#c9d65a', feather: '#4f9a6c' },
+};
 
 /** 32x24 evil bird facing right, with two wing frames. */
 export function drawBird(kind: BirdKind, frame: 0 | 1): Bitmap {
   const b = new Bitmap(32, 24);
-  const body = hex(kind === 'crow' ? '#3d2f63' : '#8e2436');
-  const wing = hex(kind === 'crow' ? '#251b42' : '#5c1426');
-  const belly = hex(kind === 'crow' ? '#6b5a96' : '#d9a066');
+  const colors = PLUMAGE[kind];
+  const body = hex(colors.body);
+  const wing = hex(colors.wing);
+  const belly = hex(colors.belly);
   const beak = hex('#f2b01e');
 
   // Tail feathers
@@ -107,7 +116,7 @@ export function drawBird(kind: BirdKind, frame: 0 | 1): Bitmap {
 
   // The wing is drawn on its own layer so its outline separates it from the body.
   const layer = new Bitmap(32, 24);
-  const feather = hex(kind === 'crow' ? '#8d7cc4' : '#e0603c');
+  const feather = hex(colors.feather);
   const up = frame === 0;
   layer.poly(up ? [[18, 13], [10, 13], [3, 2], [8, 4], [9, 1], [13, 6], [15, 4], [18, 9]]
     : [[18, 12], [10, 12], [3, 22], [8, 20], [9, 23], [13, 19], [15, 21], [18, 16]], feather);
@@ -119,7 +128,7 @@ export function drawBird(kind: BirdKind, frame: 0 | 1): Bitmap {
   return b;
 }
 
-export type TileKind = 'grass' | 'dirt' | 'stone' | 'spikes';
+export type TileKind = 'grass' | 'dirt' | 'stone' | 'spikes' | 'sand';
 
 export function drawTile(kind: TileKind): Bitmap {
   const b = new Bitmap(16, 16);
@@ -136,6 +145,12 @@ export function drawTile(kind: TileKind): Bitmap {
     b.rect(1, 9, 6, 6, hex('#7a7692'));
     b.rect(9, 9, 6, 6, hex('#8b87a3'));
     b.rect(1, 1, 14, 1, hex('#b6b2c9'));
+    return b;
+  }
+  if (kind === 'sand') {
+    b.rect(0, 0, 16, 16, hex('#c9a46a'));
+    b.rect(0, 0, 16, 2, hex('#ecd08f'));
+    for (const [x, y] of [[2, 5], [8, 9], [4, 13], [12, 4], [13, 12]] as const) b.rect(x, y, 2, 1, hex('#a5814f'));
     return b;
   }
   b.rect(0, 0, 16, 16, hex('#8a5236'));

@@ -7,7 +7,7 @@ export interface Spawn {
 }
 
 export interface EnemySpawn extends Spawn {
-  readonly kind: 'crow' | 'hawk';
+  readonly kind: 'crow' | 'hawk' | 'cormorant';
 }
 
 export interface Level {
@@ -34,6 +34,11 @@ export interface LevelSpec {
   crows: readonly (readonly [col: number, row: number])[];
   hawks: readonly (readonly [col: number, row: number])[];
   goal: readonly [col: number, row: number];
+  /** Pools: every empty tile from `top` downward in these columns. */
+  water?: readonly (readonly [from: number, to: number, top: number])[];
+  cormorants?: readonly (readonly [col: number, row: number])[];
+  /** Ground row the fox starts on. */
+  startRow?: number;
 }
 
 export function buildLevel(spec: LevelSpec): Level {
@@ -47,16 +52,20 @@ export function buildLevel(spec: LevelSpec): Level {
   }
   for (const [col, row, width] of spec.stone) for (let i = 0; i < width; i++) fill(col + i, row, 'S');
   for (const [col, row, width] of spec.spikes) for (let i = 0; i < width; i++) fill(col + i, row, '^');
+  for (const [from, to, top] of spec.water ?? []) {
+    for (let c = from; c <= to; c++) for (let r = top; r < ROWS; r++) if (grid[r]?.[c] === ' ') fill(c, r, '~');
+  }
   const centre = (col: number, row: number) => ({ x: col * TILE + TILE / 2, y: row * TILE + TILE / 2 });
   return {
     name: spec.name,
     cols: spec.cols,
     tiles: grid.map((line) => line.join('')),
-    start: { x: 3 * TILE, y: 14 * TILE },
+    start: { x: 3 * TILE, y: (spec.startRow ?? 14) * TILE },
     goal: { x: spec.goal[0] * TILE + TILE / 2, y: spec.goal[1] * TILE },
     embers: spec.embers.flatMap(([col, row, count]) => Array.from({ length: count }, (_, i) => centre(col + i, row))),
     enemies: [
       ...spec.crows.map(([c, r]) => ({ kind: 'crow' as const, ...centre(c, r) })),
+      ...(spec.cormorants ?? []).map(([c, r]) => ({ kind: 'cormorant' as const, ...centre(c, r) })),
       ...spec.hawks.map(([c, r]) => ({ kind: 'hawk' as const, ...centre(c, r) })),
     ],
   };
@@ -66,6 +75,12 @@ export function tileAt(level: Level, col: number, row: number): string {
   // The sides of the level are walls; above and below are open.
   if (col < 0 || col >= level.cols) return 'S';
   return level.tiles[row]?.[col] ?? ' ';
+}
+
+/** Which ground art a '#' tile gets. Only pool floors lie exposed on the bottom row. */
+export function groundKind(level: Level, col: number, row: number): 'grass' | 'dirt' | 'sand' {
+  if (tileAt(level, col, row - 1) === '#') return 'dirt';
+  return row === ROWS - 1 ? 'sand' : 'grass';
 }
 
 export function isSolid(tile: string): boolean {

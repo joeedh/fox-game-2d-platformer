@@ -1,6 +1,6 @@
 import type { Bitmap } from '../art/raster.ts';
 import { drawBackground, drawBird, drawEmber, drawFox, drawLantern, drawTile, FOX_POSES, type FoxPose } from '../art/sprites.ts';
-import { ROWS, TILE, tileAt } from '../game/level.ts';
+import { groundKind, ROWS, TILE, tileAt } from '../game/level.ts';
 import { MAX_HEARTS, type World } from '../game/world.ts';
 
 export const VIEW_W = 480;
@@ -28,10 +28,12 @@ export function createSprites() {
   return {
     fox: Object.fromEntries(FOX_POSES.map((p) => [p, pair(drawFox(p))])) as Record<FoxPose, Pair>,
     crow: [pair(drawBird('crow', 0)), pair(drawBird('crow', 1))] as const,
+    cormorant: [pair(drawBird('cormorant', 0)), pair(drawBird('cormorant', 1))] as const,
     hawk: [pair(drawBird('hawk', 0)), pair(drawBird('hawk', 1))] as const,
     grass: canvas(drawTile('grass')),
     dirt: canvas(drawTile('dirt')),
     stone: canvas(drawTile('stone')),
+    sand: canvas(drawTile('sand')),
     spikes: canvas(drawTile('spikes')),
     embers: [0, 1, 2, 3].map((f) => canvas(drawEmber(f))),
     lantern: [canvas(drawLantern(false)), canvas(drawLantern(true))] as const,
@@ -44,6 +46,7 @@ export type Sprites = ReturnType<typeof createSprites>;
 function foxPose(w: World, time: number): FoxPose {
   const p = w.player;
   if (w.invulnerable > 1.1) return 'hurt';
+  if (p.swimming && !p.grounded) return Math.floor(time * 5) % 2 ? 'swim1' : 'swim0';
   if (!p.grounded) return p.vy < 0 ? 'jump' : 'fall';
   if (Math.abs(p.vx) < 10) return 'idle';
   return `run${(Math.floor(time * 12) % 4) as 0 | 1 | 2 | 3}`;
@@ -69,15 +72,13 @@ export function drawWorld(ctx: CanvasRenderingContext2D, s: Sprites, w: World, t
   for (let r = 0; r < ROWS; r++) {
     for (let c = first; c <= first + VIEW_W / TILE; c++) {
       const tile = tileAt(w.level, c, r);
-      if (tile === ' ' || c >= w.level.cols) continue;
-      const image = tile === '^' ? s.spikes : tile === 'S' ? s.stone : tileAt(w.level, c, r - 1) === '#' ? s.dirt : s.grass;
+      if (tile === ' ' || tile === '~' || c >= w.level.cols) continue;
+      const image = tile === '^' ? s.spikes : tile === 'S' ? s.stone : s[groundKind(w.level, c, r)];
       ctx.drawImage(image, c * TILE, r * TILE);
     }
   }
   const { goal } = w.level;
   ctx.drawImage(s.lantern[w.status === 'won' ? 1 : 0], goal.x - 8, goal.y - 32);
-  const spin = s.embers[Math.floor(time * 8) % 4]!;
-  for (const e of w.embers) ctx.drawImage(spin, Math.round(e.x - 6), Math.round(e.y - 7 + Math.sin(time * 4 + e.x) * 1.5));
   for (const e of w.enemies) {
     if (!e.alive) continue;
     const frame = s[e.kind][Math.floor(time * 7) % 2]!;
@@ -89,8 +90,32 @@ export function drawWorld(ctx: CanvasRenderingContext2D, s: Sprites, w: World, t
     // The fox's body is centred on column 16 of its sprite.
     ctx.drawImage(s.fox[foxPose(w, time)][p.facing > 0 ? 0 : 1], Math.round(p.x - 16), Math.round(p.y - 31));
   }
+  drawWater(ctx, w, first, time);
+  // Embers go on top of the water so they stay bright.
+  const spin = s.embers[Math.floor(time * 8) % 4]!;
+  for (const e of w.embers) ctx.drawImage(spin, Math.round(e.x - 6), Math.round(e.y - 7 + Math.sin(time * 4 + e.x) * 1.5));
   ctx.restore();
   drawHud(ctx, s, w);
+}
+
+/** Drawn over everything so whatever is submerged looks tinted. */
+function drawWater(ctx: CanvasRenderingContext2D, w: World, first: number, time: number): void {
+  for (let c = first; c <= first + VIEW_W / TILE; c++) {
+    if (c >= w.level.cols) break;
+    for (let r = 0; r < ROWS; r++) {
+      const tile = tileAt(w.level, c, r);
+      // Spikes and pillars standing in a pool are under water too.
+      const wet = tile === '~' || ((tile === '^' || tile === 'S') && [-2, -1, 1, 2].some((d) => tileAt(w.level, c + d, r) === '~'));
+      if (!wet) continue;
+      ctx.fillStyle = 'rgba(40, 130, 200, 0.3)';
+      ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
+      if (tileAt(w.level, c, r - 1) !== ' ') continue;
+      ctx.fillStyle = '#bfefff';
+      for (let x = 0; x < TILE; x += 2) {
+        ctx.fillRect(c * TILE + x, r * TILE + Math.round(Math.sin(time * 3 + (c * TILE + x) / 9)), 2, 1);
+      }
+    }
+  }
 }
 
 export function drawBackdrop(ctx: CanvasRenderingContext2D, s: Sprites, camX: number): void {

@@ -1,6 +1,6 @@
 // Renders each song to art-preview/*.wav so it can be heard outside the game.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { LEVEL_SONG, TITLE_SONG, WIN_SONG } from '../src/audio/songs.ts';
+import { LEVEL_SONG, TITLE_SONG, WATER_SONG, WIN_SONG } from '../src/audio/songs.ts';
 import { renderSong, SAMPLE_RATE } from '../src/audio/synth.ts';
 
 function wav(samples: Float32Array): Buffer {
@@ -22,7 +22,7 @@ function wav(samples: Float32Array): Buffer {
 }
 
 mkdirSync('art-preview', { recursive: true });
-for (const [name, song] of Object.entries({ title: TITLE_SONG, level: LEVEL_SONG, win: WIN_SONG })) {
+for (const [name, song] of Object.entries({ title: TITLE_SONG, level: LEVEL_SONG, water: WATER_SONG, win: WIN_SONG })) {
   const samples = renderSong(song);
   const peak = samples.reduce((max, s) => Math.max(max, Math.abs(s)), 0);
   writeFileSync(`art-preview/${name}.wav`, wav(samples));

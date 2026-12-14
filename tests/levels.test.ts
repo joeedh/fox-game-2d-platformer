@@ -35,7 +35,7 @@ function explore(level: Level): { done: boolean; furthest: number; missed: strin
       }
       if (!alive) continue;
       if (Math.abs(p.x - level.goal.x) < 10 && Math.abs(p.y - level.goal.y) < 32) done = true;
-      const key = [p.x >> 2, Math.round(p.y) >> 2, Math.round(p.vx / 70), Math.round(p.vy / 80), p.grounded, p.jumpHeld].join();
+      const key = [p.x >> 2, Math.round(p.y) >> 2, Math.round(p.vx / 70), Math.round(p.vy / 80), p.grounded, p.jumpHeld, p.swimming].join();
       if (seen.has(key)) continue;
       seen.add(key);
       furthest = Math.max(furthest, p.x);
@@ -56,7 +56,7 @@ describe('levels', () => {
 
   it.each(LEVELS.map((l) => [l.name, l] as const))('%s has no embers buried in terrain', (_name, level) => {
     for (const e of level.embers) {
-      expect(level.tiles[Math.floor(e.y / TILE)]?.[Math.floor(e.x / TILE)]).toBe(' ');
+      expect(level.tiles[Math.floor(e.y / TILE)]?.[Math.floor(e.x / TILE)]).toMatch(/[ ~]/);
     }
   });
 });

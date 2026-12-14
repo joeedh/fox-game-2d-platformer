@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
 import { Bitmap, hex } from '../src/art/raster.ts';
 import { FOX_POSES, drawBackground, drawBird, drawEmber, drawFox, drawLantern, drawTile } from '../src/art/sprites.ts';
-import { ROWS, TILE, type Level } from '../src/game/level.ts';
+import { groundKind, ROWS, TILE, type Level } from '../src/game/level.ts';
 import { LEVELS } from '../src/game/levels.ts';
 
 function png(b: Bitmap): Buffer {
@@ -41,9 +41,9 @@ for (const layer of [0, 1, 2] as const) backdrop.blit(drawBackground(layer), 0, 
 
 const sheets: Record<string, Bitmap> = {
   fox: sheet(FOX_POSES.map(drawFox), 4, 8),
-  birds: sheet([drawBird('crow', 0), drawBird('crow', 1), drawBird('hawk', 0), drawBird('hawk', 1)], 2, 8),
+  birds: sheet([drawBird('crow', 0), drawBird('crow', 1), drawBird('hawk', 0), drawBird('hawk', 1), drawBird('cormorant', 0), drawBird('cormorant', 1)], 2, 8),
   items: sheet(
-    [drawTile('grass'), drawTile('dirt'), drawTile('stone'), drawTile('spikes'), ...[0, 1, 2, 3].map(drawEmber), drawLantern(false), drawLantern(true)],
+    [drawTile('grass'), drawTile('dirt'), drawTile('stone'), drawTile('spikes'), drawTile('sand'), ...[0, 1, 2, 3].map(drawEmber), drawLantern(false), drawLantern(true)],
     4,
     6,
   ),
@@ -57,7 +57,9 @@ function overview(level: Level): Bitmap {
   level.tiles.forEach((line, r) => {
     [...line].forEach((ch, c) => {
       if (ch === ' ') return;
-      const kind = ch === '^' ? 'spikes' : ch === 'S' ? 'stone' : level.tiles[r - 1]?.[c] === '#' ? 'dirt' : 'grass';
+      if (ch === '~') return out.rect(c * TILE, r * TILE, TILE, TILE, hex('#3f7fb8'));
+      if (ch === '^' && line.includes('~')) out.rect(c * TILE, r * TILE, TILE, TILE, hex('#3f7fb8'));
+      const kind = ch === '^' ? 'spikes' : ch === 'S' ? 'stone' : groundKind(level, c, r);
       out.blit(drawTile(kind), c * TILE, r * TILE);
     });
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEVEL_SONG, TITLE_SONG, WIN_SONG } from '../src/audio/songs.ts';
+import { LEVEL_SONG, TITLE_SONG, WATER_SONG, WIN_SONG } from '../src/audio/songs.ts';
 import { noteFrequency, renderEffect, renderSong, steps } from '../src/audio/synth.ts';
 import { drawBird, drawFox, FOX_POSES } from '../src/art/sprites.ts';
 import { confirm, createSession, stepSession } from '../src/game/session.ts';
@@ -10,7 +10,7 @@ describe('soundtrack', () => {
     expect(noteFrequency('A5')).toBeCloseTo(880);
   });
 
-  it.each([TITLE_SONG, LEVEL_SONG, WIN_SONG])('keeps every track the same length without clipping', (song) => {
+  it.each([TITLE_SONG, LEVEL_SONG, WATER_SONG, WIN_SONG])('keeps every track the same length without clipping', (song) => {
     expect(new Set(song.tracks.map((t) => steps(t).length)).size).toBe(1);
     const peak = renderSong(song).reduce((m, s) => Math.max(m, Math.abs(s)), 0);
     expect(peak).toBeGreaterThan(0.1);
@@ -35,6 +35,11 @@ describe('art', () => {
 });
 
 describe('session', () => {
+  it('can start directly on a chosen level', () => {
+    expect(createSession(3)).toMatchObject({ screen: 'playing', levelIndex: 2 });
+    expect(createSession(99).screen).toBe('title');
+  });
+
   it('starts on the title and advances through screens', () => {
     const s = createSession();
     expect(s.screen).toBe('title');

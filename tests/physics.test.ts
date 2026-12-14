@@ -44,6 +44,32 @@ describe('player', () => {
   });
 });
 
+describe('swimming', () => {
+  const pool = () => flat({ ground: [[0, 9, 8], [10, 39, 16]], water: [[10, 39, 8]], startRow: 8 });
+
+  it('sinks slowly and rises while jump is held', () => {
+    const level = pool();
+    const p = createPlayer(20 * TILE, 12 * TILE);
+    for (let i = 0; i < 30; i++) stepPlayer(p, NONE, level, DT);
+    const sunk = p.y;
+    expect(sunk).toBeGreaterThan(12 * TILE);
+    expect(sunk).toBeLessThan(14 * TILE);
+    for (let i = 0; i < 30; i++) stepPlayer(p, { ...NONE, jump: true }, level, DT);
+    expect(p.y).toBeLessThan(sunk);
+  });
+
+  it('can climb out onto the bank', () => {
+    const level = pool();
+    const p = createPlayer(13 * TILE, 12 * TILE);
+    for (let i = 0; i < 180; i++) {
+      stepPlayer(p, { ...NONE, left: true, jump: true }, level, DT);
+      if (p.grounded && p.x < 10 * TILE) break;
+    }
+    expect(p.y).toBe(8 * TILE);
+    expect(p.x).toBeLessThan(10 * TILE);
+  });
+});
+
 describe('world', () => {
   it('collects embers', () => {
     const w = createWorld(flat({ embers: [[5, 13, 1]] }));

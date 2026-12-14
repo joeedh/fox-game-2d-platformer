@@ -11,8 +11,11 @@ export interface Session {
   world: World;
 }
 
-export function createSession(): Session {
-  return { screen: 'title', levelIndex: 0, world: createWorld(LEVELS[0]!) };
+/** Given a level number (from 1), skips the title and starts there. */
+export function createSession(startLevel?: number): Session {
+  const session: Session = { screen: 'title', levelIndex: 0, world: createWorld(LEVELS[0]!) };
+  if (startLevel !== undefined && LEVELS[startLevel - 1]) load(session, startLevel - 1);
+  return session;
 }
 
 function load(s: Session, index: number): void {

@@ -15,6 +15,12 @@ const ACCEL = 900;
 const MAX_FALL = 380;
 const COYOTE = 0.1;
 const BUFFER = 0.12;
+const SWIM_SPEED = 90;
+const SINK_SPEED = 55;
+const RISE_SPEED = 90;
+const STROKE_SPEED = 130;
+const LEAP_SPEED = 270;
+const WATER_ACCEL = 500;
 
 /** x is the horizontal centre, y is the feet. */
 export interface Player {
@@ -27,10 +33,11 @@ export interface Player {
   coyote: number;
   buffer: number;
   jumpHeld: boolean;
+  swimming: boolean;
 }
 
 export function createPlayer(x: number, y: number): Player {
-  return { x, y, vx: 0, vy: 0, facing: 1, grounded: true, coyote: 0, buffer: 0, jumpHeld: false };
+  return { x, y, vx: 0, vy: 0, facing: 1, grounded: true, coyote: 0, buffer: 0, jumpHeld: false, swimming: false };
 }
 
 function collides(level: Level, x: number, y: number): boolean {
@@ -44,28 +51,48 @@ function collides(level: Level, x: number, y: number): boolean {
   return false;
 }
 
+export function inWater(p: Player, level: Level): boolean {
+  return tileAt(level, Math.floor(p.x / TILE), Math.floor((p.y - PLAYER_H / 2) / TILE)) === '~';
+}
+
+const approach = (value: number, target: number, change: number) =>
+  value + Math.max(-change, Math.min(change, target - value));
+
 /** Advances the player by dt seconds. Returns true if a jump started. */
 export function stepPlayer(p: Player, input: Input, level: Level, dt: number): boolean {
   const dir = Number(input.right) - Number(input.left);
   if (dir !== 0) p.facing = dir > 0 ? 1 : -1;
-  const target = dir * RUN_SPEED;
-  const change = ACCEL * dt;
-  p.vx += Math.max(-change, Math.min(change, target - p.vx));
+  const wet = inWater(p, level);
+  // Breaking the surface while kicking upward launches the fox onto the bank.
+  if (p.swimming && !wet && input.jump && p.vy < 0) p.vy = -LEAP_SPEED;
+  p.swimming = wet;
+  p.vx = approach(p.vx, dir * (wet ? SWIM_SPEED : RUN_SPEED), ACCEL * dt);
 
   const pressed = input.jump && !p.jumpHeld;
-  p.buffer = pressed ? BUFFER : Math.max(0, p.buffer - dt);
-  p.coyote = p.grounded ? COYOTE : Math.max(0, p.coyote - dt);
   let jumped = false;
-  if (p.buffer > 0 && p.coyote > 0) {
-    p.vy = -JUMP_SPEED;
+  if (wet) {
+    // Each press is a stroke; holding keeps paddling up, letting go sinks.
     p.buffer = 0;
     p.coyote = 0;
-    jumped = true;
+    if (pressed) {
+      p.vy = -STROKE_SPEED;
+      jumped = true;
+    }
+    p.vy = approach(p.vy, input.jump ? -RISE_SPEED : SINK_SPEED, WATER_ACCEL * dt);
+  } else {
+    p.buffer = pressed ? BUFFER : Math.max(0, p.buffer - dt);
+    p.coyote = p.grounded ? COYOTE : Math.max(0, p.coyote - dt);
+    if (p.buffer > 0 && p.coyote > 0) {
+      p.vy = -JUMP_SPEED;
+      p.buffer = 0;
+      p.coyote = 0;
+      jumped = true;
+    }
+    // Releasing jump early gives a shorter hop.
+    if (!input.jump && p.jumpHeld && p.vy < 0) p.vy *= 0.5;
+    p.vy = Math.min(MAX_FALL, p.vy + GRAVITY * dt);
   }
-  // Releasing jump early gives a shorter hop.
-  if (!input.jump && p.jumpHeld && p.vy < 0) p.vy *= 0.5;
   p.jumpHeld = input.jump;
-  p.vy = Math.min(MAX_FALL, p.vy + GRAVITY * dt);
 
   const nx = p.x + p.vx * dt;
   if (collides(level, nx, p.y)) {

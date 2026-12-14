@@ -32,3 +32,10 @@ first: pnpm treats `0.121.0-sdk` as already satisfied by `0.121.0`.
 - `pnpm music` writes each song there as a WAV.
 - `tests/levels.test.ts` searches the real physics for the goal and every ember.
   "stuck around column N" means a gap or wall near column N is too big. It ignores birds.
+
+## Running and stopping instances
+
+- `pnpm start --level=3` skips the title screen and opens that level.
+- Reload a running game after `pnpm build` with the CDP method `Page.reload`.
+- `node_modules/.bin/nw` is a launcher script. Killing its PID can leave NW.js running;
+  quit with `nw.App.quit()` over CDP, or check `ps` for processes under `node_modules`.

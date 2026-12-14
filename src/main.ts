@@ -1,5 +1,5 @@
 import { AudioPlayer } from './audio/player.ts';
-import { LEVEL_SONG, TITLE_SONG, WIN_SONG } from './audio/songs.ts';
+import { LEVEL_SONG, TITLE_SONG, WATER_SONG, WIN_SONG } from './audio/songs.ts';
 import type { Input } from './game/player.ts';
 import { confirm, createSession, stepSession } from './game/session.ts';
 import { createSprites, drawBackdrop, drawText, drawWorld, VIEW_H, VIEW_W } from './render/renderer.ts';
@@ -14,7 +14,10 @@ ctx.imageSmoothingEnabled = false;
 
 const sprites = createSprites();
 const audio = new AudioPlayer();
-const session = createSession();
+// `nw . --level=3` jumps straight into a level.
+const { nw } = globalThis as { nw?: { App: { argv: string[] } } };
+const levelArg = nw?.App.argv.find((arg) => arg.startsWith('--level='));
+const session = createSession(levelArg ? Number(levelArg.split('=')[1]) : undefined);
 const held = new Set<string>();
 let paused = false;
 
@@ -75,7 +78,9 @@ function frame(now: number): void {
       if (event !== 'dead') audio.playEffect(event);
     }
   }
-  audio.playSong(session.screen === 'title' ? TITLE_SONG : session.screen === 'finished' ? WIN_SONG : LEVEL_SONG);
+  const swimming = session.world.level.tiles.some((row) => row.includes('~'));
+  const levelSong = swimming ? WATER_SONG : LEVEL_SONG;
+  audio.playSong(session.screen === 'title' ? TITLE_SONG : session.screen === 'finished' ? WIN_SONG : levelSong);
   draw(now / 1000);
   requestAnimationFrame(frame);
 }
