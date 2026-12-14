@@ -1,0 +1,37 @@
+{
+  "name": "ember-tail",
+  "version": "0.1.0",
+  "description": "Ember Tail: a fox platformer",
+  "private": true,
+  "type": "module",
+  "main": "index.html",
+  "window": {
+    "title": "Ember Tail",
+    "width": 960,
+    "height": 540,
+    "min_width": 480,
+    "min_height": 270
+  },
+  "chromium-args": "--autoplay-policy=no-user-gesture-required",
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --format=esm --sourcemap --outfile=dist/main.js",
+    "start": "pnpm build && nw .",
+    "start:debug": "pnpm build && nw . --remote-debugging-port=47813",
+    "art": "node scripts/render-art.ts",
+    "music": "node scripts/render-music.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "nw": "0.121.0-sdk",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}
